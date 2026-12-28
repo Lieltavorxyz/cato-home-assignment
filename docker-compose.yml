@@ -1,0 +1,44 @@
+services:
+  epoch-service:
+    image: epoch-service:local
+    build: services/epoch-service
+    ports:
+      - "127.0.0.1:${EPOCH_PORT:-8081}:8081"
+    volumes:
+      # Edit this file and restart; no image rebuild is needed.
+      - ./services/epoch-service/config.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  now-time-service:
+    image: now-time-service:local
+    build: services/now-time-service
+    ports:
+      - "127.0.0.1:${NOW_PORT:-8080}:8080"
+    environment:
+      # Compose DNS resolves the service name to its container.
+      EPOCH_BASEURL: http://epoch-service:8081
+    depends_on:
+      epoch-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Started only by "make integration-test".
+  integration-tests:
+    build: tests/integration
+    profiles: [test]
+    depends_on:
+      epoch-service:
+        condition: service_healthy
+      now-time-service:
+        condition: service_healthy
+    environment:
+      EPOCH_URL: http://epoch-service:8081
+      NOW_TIME_URL: http://now-time-service:8080

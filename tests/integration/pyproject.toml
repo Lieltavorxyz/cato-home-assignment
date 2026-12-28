@@ -1,0 +1,16 @@
+[project]
+name = "integration-tests"
+version = "0.1.0"
+description = "Tests the services running together"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx",
+    "pytest",
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,37 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.6'
+    id 'com.diffplug.spotless' version '8.12.0'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.6')
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // Provides /actuator/health, used by the container health check.
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Formatting: './gradlew spotlessCheck' verifies, './gradlew spotlessApply' fixes.
+spotless {
+    java {
+        googleJavaFormat().aosp()
+    }
+}

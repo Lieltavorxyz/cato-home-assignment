@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read # to find the last successful run on main
+
+concurrency:
+  # A new push to a pull request replaces its running build.
+  # On main every commit has its own group, so no build is ever cancelled.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Find affected services
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.affected.outputs.services }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the diff needs history
+      - id: affected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # HEAD is a merge commit, so its first parent is the target branch.
+            base='HEAD^1'
+          else
+            # Compare with the last commit that passed on main, not just the previous one,
+            # so changes from a failed run are built again. If there is none, build everything.
+            base=$(gh run list --workflow ci.yml --branch main --event push --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // ""') || base=''
+          fi
+          echo "Comparing with: ${base:-nothing, building everything}"
+          services=$(./scripts/affected-services.sh "$base")
+          echo "services=$services" | tee -a "$GITHUB_OUTPUT"
+
+  service:
+    name: Check ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    env:
+      SERVICES: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify formatting
+        run: make lint
+      - name: Run tests
+        run: make test
+      - name: Build image
+        run: make build
+
+  integration:
+    name: Integration test
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make integration-test
+
+  publish:
+    name: Publish images (simulated)
+    needs: [changes, service, integration]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SERVICES: ${{ join(fromJSON(needs.changes.outputs.services), ' ') }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, tag and push to a temporary registry
+        run: make publish
