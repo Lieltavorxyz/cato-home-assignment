@@ -17,6 +17,7 @@ def client():
         ("2026-06-15T13:00:00+03:00", 1781517600),  # same moment, other timezone
         ("2026-06-15T10:00:00", 1781517600),  # no timezone means UTC
         ("2026-06-15T10:00:00.987654321Z", 1781517600),  # what Java's Instant sends
+        ("2024-02-29T00:00:00Z", 1709164800),  # leap day
         ("1970-01-01T00:00:00Z", 0),
         ("1969-12-31T23:59:58.500Z", -2),  # rounds down before 1970 as well
     ],
